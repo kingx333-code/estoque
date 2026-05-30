@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Leitor de Estoque</title>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f4f4f9;
+            text-align: center;
+        }
+        #reader {
+            width: 100%;
+            max-width: 400px;
+            margin: 0 auto;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        .resultado-box {
+            margin-top: 20px;
+            padding: 15px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            display: none;
+            text-align: left;
+        }
+        .resultado-box h3 { margin-top: 0; color: #333; }
+        .info { font-size: 18px; margin: 8px 0; }
+        .loading { display: none; color: #666; font-style: italic; margin-top: 15px; }
+    </style>
+</head>
+<body>
+
+    <h2>Escanear Produto</h2>
+    <div id="reader"></div>
+    
+    <div id="loading" class="loading">Buscando na planilha...</div>
+
+    <div id="resultado" class="resultado-box">
+        <h3 id="prod-nome">Nome do Produto</h3>
+        <p class="info"><strong>Preço:</strong> R$ <span id="prod-preco">0.00</span></p>
+        <p class="info"><strong>Estoque:</strong> <span id="prod-estoque">0</span> unidades</p>
+    </div>
+
+    <script>
+        // CONFIGURAÇÃO: Cole aqui a URL gerada no Google sheats
+        const API_URL = "https://script.google.com/macros/s/AKfycbxUfvg8iO-ghcamecHd54H_PnpKc6c_IPproxMjEj7EWVV9ySek3eLIupBjptAb-1ob/exechttps://script.google.com/macros/s/AKfycbxUfvg8iO-ghcamecHd54H_PnpKc6c_IPproxMjEj7EWVV9ySek3eLIupBjptAb-1ob/exec";
+
+        function onScanSuccess(decodedText, decodedResult) {
+            // Pausa o scanner para não fazer múltiplas requisições seguidas
+            html5QrcodeScanner.clear();
+            
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('resultado').style.display = 'none';
+
+            // Faz a busca na planilha via API
+            fetch(`${API_URL}?codigo=${decodedText}`)
+                .then(response => response.json())
+                .then(data => {
+                    document.getElementById('loading').style.display = 'none';
+                    
+                    if(data.encontrado) {
+                        document.getElementById('prod-nome').innerText = data.nome;
+                        document.getElementById('prod-preco').innerText = parseFloat(data.valor).toFixed(2);
+                        document.getElementById('prod-estoque').innerText = data.estoque;
+                        document.getElementById('resultado').style.display = 'block';
+                    } else {
+                        alert(`Código ${decodedText} não encontrado na planilha.`);
+                        reiniciarScanner();
+                    }
+                })
+                .catch(error => {
+                    document.getElementById('loading').style.display = 'none';
+                    alert("Erro ao consultar a planilha.");
+                    reiniciarScanner();
+                });
+        }
+
+        function reiniciarScanner() {
+            setTimeout(() => { html5QrcodeScanner.render(onScanSuccess); }, 2000);
+        }
+
+        // Inicializa o leitor de câmera adaptado para códigos de barras de produtos (EAN_13, EAN_8, etc)
+        const html5QrcodeScanner = new Html5QrcodeScanner(
+            "reader", { 
+                fps: 10, 
+                qrbox: { width: 250, height: 150 }, // Formato retangular é melhor para código de barras
+                formatsToSupport: [ 
+                    Html5QrcodeSupportedFormats.EAN_13, 
+                    Html5QrcodeSupportedFormats.EAN_8, 
+                    Html5QrcodeSupportedFormats.QR_CODE 
+                ]
+            }
+        );
+        html5QrcodeScanner.render(onScanSuccess);
+    </script>
+</body>
+</html>
